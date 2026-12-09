@@ -1,107 +1,455 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Supply Chain Inventory Model – 365 Days</title>
-<meta name="claude:search" content="Interactive supply chain inventory model comparing Traditional, Coordinated and Single Owner ordering over 365 random days. A 3 by 3 grid of line charts shows inventory, replenishment and cost for retailer, supplier and total chain against demand CV, lead-time variability or service level. Also known as EOQ bullwhip simulator.">
-<style>
-:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
---bg:#f6f7fb;--card:#fff;--ink:#1b2333;--mut:#5b667a;--line:#dde2ee;--acc:#1f4e9e;--c0:#c00000;--c1:#1f4e9e;--c2:#2e8b57}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1420;--card:#171e2e;--ink:#e8ecf5;--mut:#9aa6bd;--line:#2a3550;--acc:#6ea0ff;--c0:#ff6b6b;--c1:#6ea0ff;--c2:#4fd08a}}
-:root[data-theme="dark"]{--bg:#0f1420;--card:#171e2e;--ink:#e8ecf5;--mut:#9aa6bd;--line:#2a3550;--acc:#6ea0ff;--c0:#ff6b6b;--c1:#6ea0ff;--c2:#4fd08a}
-html{scroll-padding-top:env(safe-area-inset-top,0px)}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Segoe UI",system-ui,Arial,sans-serif}
-header,main{max-width:1280px;margin:0 auto;padding:14px 16px}
-h1{font-size:22px;margin:4px 0}p.sub{color:var(--mut);margin:0 0 10px}
-.panel,.kpi div{background:var(--card);border:1px solid var(--line);border-radius:12px}
-.panel{padding:12px 14px;margin-bottom:12px;display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center}
-.panel label{display:flex;flex-direction:column;font-size:13px;color:var(--mut);min-width:170px}
-.panel input[type=range]{width:100%}.panel b{color:var(--ink)}
-button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 12px;border-radius:8px;cursor:pointer}
-button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
-.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
-.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-bottom:12px}
-.kpi div{padding:10px 12px}.kpi span{display:block;font-size:12px;color:var(--mut)}.kpi strong{font-size:20px}
-.grid{display:grid;grid-template-columns:34px repeat(3,minmax(0,1fr));gap:10px}
-.colh{font-weight:600;text-align:center;color:var(--mut);padding-bottom:2px}.rowh{writing-mode:vertical-rl;transform:rotate(180deg);text-align:center;font-weight:600;color:var(--mut);align-self:center}
-.cell{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px;height:260px;position:relative}
-.note{color:var(--mut);font-size:12.5px;margin-top:12px}
-@media(max-width:760px){.grid{grid-template-columns:1fr}.rowh,.colh{display:none}}
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Interactive 365-day supply chain inventory model comparing traditional, coordinated, and single-owner ordering strategies.">
+  <title>Supply Chain Inventory Model – 365 Days</title>
+  <meta name="theme-color" content="#f4f7fb">
+  <style>
+    :root {
+      --bg: #f4f7fb; --card: #ffffff; --ink: #172033; --muted: #667085;
+      --line: #dde3ef; --accent: #2457a7; --traditional: #c62828;
+      --coordinated: #2457a7; --owner: #238b64; --soft: #edf3ff;
+      box-sizing: border-box;
+    }
+    :root[data-theme="dark"] {
+      --bg: #101520; --card: #18202f; --ink: #edf2fb; --muted: #aab5ca;
+      --line: #303a50; --accent: #78a7ff; --traditional: #ff7b72;
+      --coordinated: #78a7ff; --owner: #57d4a2; --soft: #202d46;
+    }
+    * { box-sizing: inherit; }
+    html { scroll-padding-top: 16px; }
+    body {
+      margin: 0; background: var(--bg); color: var(--ink);
+      font: 15px/1.5 "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+    header, main { max-width: 1280px; margin: auto; padding-inline: 16px; }
+    header { padding-top: 18px; }
+    h1 { margin: 0 0 4px; font-size: clamp(22px, 3vw, 30px); }
+    h2 { margin: 0 0 12px; font-size: 18px; }
+    p { margin-top: 0; }
+    .subtitle { color: var(--muted); max-width: 850px; }
+    .toolbar, .controls, .kpis, .grid, .details-grid {
+      display: grid; gap: 12px;
+    }
+    .toolbar {
+      grid-template-columns: 1fr auto; align-items: center;
+      margin: 16px 0 12px;
+    }
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+    button {
+      min-height: 40px; border: 1px solid var(--line); border-radius: 9px;
+      background: var(--card); color: var(--ink); padding: 8px 12px;
+      font: inherit; cursor: pointer;
+    }
+    button:hover { border-color: var(--accent); }
+    button:focus-visible, input:focus-visible, summary:focus-visible {
+      outline: 3px solid color-mix(in srgb, var(--accent) 35%, transparent);
+      outline-offset: 2px;
+    }
+    button.active { background: var(--accent); border-color: var(--accent); color: white; }
+    .actions { display: flex; gap: 8px; }
+    .controls {
+      grid-template-columns: repeat(3, minmax(180px, 1fr)) auto;
+      align-items: end; background: var(--card); border: 1px solid var(--line);
+      border-radius: 14px; padding: 14px;
+    }
+    .control { display: grid; gap: 6px; color: var(--muted); font-size: 13px; }
+    .control-row { display: flex; justify-content: space-between; gap: 8px; }
+    .control output { color: var(--ink); font-weight: 700; }
+    input[type="range"] { width: 100%; accent-color: var(--accent); }
+    .seed-control { display: grid; gap: 4px; }
+    .seed-control code { color: var(--muted); }
+    .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 12px 0; }
+    .kpi, .panel, .chart-card, details {
+      background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+    }
+    .kpi { padding: 12px 14px; }
+    .kpi span { display: block; color: var(--muted); font-size: 12px; }
+    .kpi strong { display: block; margin-top: 3px; font-size: clamp(18px, 2vw, 23px); }
+    .grid {
+      grid-template-columns: 38px repeat(3, minmax(0, 1fr));
+    }
+    .col-heading, .row-heading { color: var(--muted); font-weight: 700; text-align: center; }
+    .row-heading {
+      writing-mode: vertical-rl; transform: rotate(180deg);
+      align-self: center;
+    }
+    .chart-card { height: 270px; padding: 8px; min-width: 0; }
+    .chart-card canvas { width: 100% !important; height: 100% !important; }
+    .details-grid { grid-template-columns: 1fr 1fr; margin: 12px 0 24px; }
+    details { padding: 14px 16px; }
+    summary { cursor: pointer; font-weight: 700; }
+    .formula { margin: 10px 0 0; color: var(--muted); }
+    .formula code { color: var(--ink); }
+    .data-table-wrap { overflow: auto; margin-top: 12px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border: 1px solid var(--line); padding: 7px 9px; text-align: right; }
+    th:first-child, td:first-child { text-align: left; }
+    .note { color: var(--muted); font-size: 12.5px; }
+    .status { min-height: 21px; color: var(--muted); }
+    @media (max-width: 960px) {
+      .controls { grid-template-columns: repeat(2, 1fr); }
+      .kpis { grid-template-columns: repeat(2, 1fr); }
+      .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .col-heading, .row-heading { display: none; }
+    }
+    @media (max-width: 720px) {
+      .toolbar { grid-template-columns: 1fr; }
+      .actions { flex-wrap: wrap; }
+      .controls, .kpis, .details-grid { grid-template-columns: 1fr; }
+      .grid { grid-template-columns: 1fr; }
+      .chart-card { height: 300px; }
+    }
+    @media print {
+      .toolbar, .controls, details, .actions { display: none !important; }
+      body { background: white; }
+      .kpi, .chart-card { break-inside: avoid; }
+    }
+  </style>
 </head>
 <body>
-<header>
-<h1>Supply Chain Inventory Model – 365 days</h1>
-<p class="sub">Traditional vs Coordinated vs Single Owner. Every point is the average of 365 random days, calculated with the same formulas as your Excel file.</p>
-</header>
-<main>
-<div class="tabs" id="tabs"></div>
-<div class="panel">
-<label>Service level (used when x-axis is not SL): <b id="slv"></b><input id="sl" type="range" min="80" max="95" step="1" value="90"></label>
-<label>Bullwhip factor (traditional only): <b id="bwv"></b><input id="bw" type="range" min="10" max="14" step="1" value="13"></label>
-<label>Lead-time variability scale: <b id="ltv"></b><input id="lt" type="range" min="0" max="1" step="1" value="1"></label>
-<button id="redraw">Draw new 365 days</button>
-<button id="theme">Light / dark</button>
-</div>
-<div class="kpi" id="kpi"></div>
-<div class="grid" id="grid"></div>
-<p class="note">Single Owner uses the same joint lot as Coordinated, so its line sits exactly on the Coordinated line. Replenishment is orders per year, N = D/Q. The EOQ lot does not depend on CV, σ_LT or SL, so those lines stay flat. Retailer, supplier and total show the same N, because each order triggers one supplier setup.</p>
-</main>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-<script>
-const SW=[
- {k:'cv',name:'CV_d',label:'CV of demand (CV_d)',x:[0,.1,.2,.3,.4,.5],f:v=>v.toFixed(2)},
- {k:'slt',name:'CV_LT',label:'Lead-time std dev σ_LT (days)',x:[0,1,2,3,4,5],f:v=>v.toFixed(1)},
- {k:'sl',name:'SL',label:'Service level (SL)',x:[.8,.85,.9,.95],f:v=>v.toFixed(2)}];
-const METRICS=['Inventory','Replenishment','Cost'],PARTIES=['Retailer','Supplier','TOC (total chain)'];
-const YL=['Avg inventory (units)','Orders per year','Avg cost (Rs/yr)'];
-const METH=['Traditional','Coordinated','Single Owner'];
-let seed=7,days=[],cur=0,charts=[];
-function mk(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
-function draw(){const R=mk(seed),r=(a,b)=>a+Math.floor(R()*(b-a+1));days=[];
- for(let i=0;i<365;i++)days.push({D:r(20000,50000),cv:r(10,40)/100,Sr:r(50,200),hr:r(2,60),Ss:r(100,1000),hs:r(5,50),LTr:r(7,15),LTs:r(7,15),slt:r(5,30)/10})}
-function zinv(p){const a=[-39.69683028665376,220.9460984245205,-275.9285104469687,138.357751867269,-30.66479806614716,2.506628277459239],
- b=[-54.47609879822406,161.5858368580409,-155.6989798598866,66.80131188771908,-13.28068155288572],
- c=[-.007784894002430293,-.3223964580411365,-2.400758277161838,-2.549732539343734,4.374664141464968,2.938163982698783],
- d=[.007784695709041462,.3224671290700398,2.445134137142996,3.754408661907416];let q,r;
- if(p<.02425){q=Math.sqrt(-2*Math.log(p));return(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1)}
- if(p>1-.02425){q=Math.sqrt(-2*Math.log(1-p));return-(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1)}
- q=p-.5;r=q*q;return(((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5])*q/(((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1)}
-// one day, one method -> {inv:[r,s,t],ord,cost:[r,s,t]}
-function day(d,cv,slt,Z,bw,k,m){const dd=d.D/365,sd=cv*dd,trad=m===0;
- const Q=trad?Math.sqrt(2*d.D*d.Sr/d.hr):Math.sqrt(2*d.D*(d.Sr+d.Ss)/(d.hr+d.hs)),N=d.D/Q;
- const ssr=Z*Math.sqrt(d.LTr*sd*sd+Math.pow(k*slt*dd,2));
- const ssp=Z*Math.sqrt(d.LTs*Math.pow((trad?bw:1)*sd,2)+Math.pow(k*slt*dd,2));
- const cr=N*d.Sr+Q/2*d.hr+ssr*d.hr,cs=N*d.Ss+Q/2*d.hs+ssp*d.hs;
- return{inv:[Q/2+ssr,Q/2+ssp,Q+ssr+ssp],ord:[N,N,N],cost:[cr,cs,cr+cs]}}
-function run(){const sw=SW[cur],bw=+bwEl.value/10,k=+ltEl.value,sl0=+slEl.value/100,res=[[],[],[]];
- sw.x.forEach(x=>{for(let m=0;m<3;m++){const a={inv:[0,0,0],ord:[0,0,0],cost:[0,0,0]};
-  days.forEach(d=>{const o=day(d,sw.k==='cv'?x:d.cv,sw.k==='slt'?x:d.slt,zinv(sw.k==='sl'?x:sl0),bw,k,m);
-   for(const t in a)for(let p=0;p<3;p++)a[t][p]+=o[t][p]/365});res[m].push(a)}});return res}
-const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-function render(){const sw=SW[cur],res=run(),col=[css('--c0'),css('--c1'),css('--c2')],ink=css('--mut'),ln=css('--line');
- charts.forEach(c=>c.destroy());charts=[];
- document.querySelectorAll('.cell canvas').forEach((cv,i)=>{const m=Math.floor(i/3),p=i%3,key=['inv','ord','cost'][m];
-  charts.push(new Chart(cv,{type:'line',data:{labels:sw.x.map(sw.f),datasets:METH.map((n,j)=>({label:n,data:res[j].map(a=>a[key][p]),borderColor:col[j],backgroundColor:col[j],borderDash:j===2?[6,4]:[],pointStyle:['circle','rect','triangle'][j],pointRadius:4,tension:0}))},
-   options:{responsive:true,maintainAspectRatio:false,animation:false,
-    plugins:{title:{display:true,text:PARTIES[p]+' – '+METRICS[m]+' vs '+sw.name,color:ink},legend:{position:'bottom',labels:{color:ink,boxWidth:12}}},
-    scales:{x:{title:{display:true,text:sw.label,color:ink},ticks:{color:ink},grid:{color:ln}},
-     y:{beginAtZero:m===1?false:true,title:{display:true,text:YL[m],color:ink},ticks:{color:ink,callback:v=>m===1?(+v).toFixed(1):(+v).toLocaleString('en-IN')},grid:{color:ln}}}}}))});
- const n=sw.x.length-1,t=res[0][Math.floor(n/2)].cost[2],c=res[1][Math.floor(n/2)].cost[2],ti=res[0][Math.floor(n/2)].inv[2],ci=res[1][Math.floor(n/2)].inv[2];
- const fm=v=>'Rs '+Math.round(v).toLocaleString('en-IN');
- kpi.innerHTML=[['Traditional chain cost (mid sweep point)',fm(t)],['Coordinated chain cost',fm(c)],['Cost saving by coordination',((t-c)/t*100).toFixed(1)+'%'],['Inventory change, coordinated vs traditional',((ci-ti)/ti*100).toFixed(1)+'%']].map(a=>'<div><span>'+a[0]+'</span><strong>'+a[1]+'</strong></div>').join('')}
-const $=id=>document.getElementById(id),slEl=$('sl'),bwEl=$('bw'),ltEl=$('lt'),kpi=$('kpi');
-function lbl(){$('slv').textContent=slEl.value+'%';$('bwv').textContent=(bwEl.value/10).toFixed(1);$('ltv').textContent=ltEl.value==='1'?'on (1)':'off (0)'}
-function build(){let h='<div></div>'+PARTIES.map(p=>'<div class="colh">'+p+'</div>').join('');
- for(let m=0;m<3;m++){h+='<div class="rowh">'+METRICS[m]+'</div>';for(let p=0;p<3;p++)h+='<div class="cell"><canvas></canvas></div>'}$('grid').innerHTML=h}
-function tabs(){$('tabs').innerHTML=SW.map((s,i)=>'<button class="'+(i===cur?'on':'')+'" data-i="'+i+'">x-axis: '+s.name+'</button>').join('');
- $('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{cur=+b.dataset.i;tabs();render()})}
-[slEl,bwEl,ltEl].forEach(e=>e.oninput=()=>{lbl();render()});
-$('redraw').onclick=()=>{seed=Math.floor(Math.random()*1e9);draw();render()};
-$('theme').onclick=()=>{const r=document.documentElement,d=matchMedia('(prefers-color-scheme:dark)').matches,now=r.dataset.theme||(d?'dark':'light');r.dataset.theme=now==='dark'?'light':'dark';render()};
-matchMedia('(prefers-color-scheme:dark)').addEventListener('change',render);
-lbl();draw();build();tabs();render();
-</script>
+  <header>
+    <h1>Supply Chain Inventory Model – 365 Days</h1>
+    <p class="subtitle">Compare Traditional, Coordinated, and Single Owner ordering strategies across randomized annual operating conditions.</p>
+  </header>
+
+  <main>
+    <div class="toolbar">
+      <nav class="tabs" id="tabs" aria-label="Sensitivity analysis variable"></nav>
+      <div class="actions">
+        <button id="redraw" type="button">New 365 days</button>
+        <button id="csv" type="button">Download CSV</button>
+        <button id="theme" type="button" aria-label="Switch colour theme">Theme</button>
+      </div>
+    </div>
+
+    <section class="controls" aria-label="Model controls">
+      <label class="control" for="sl">
+        <span class="control-row"><span>Service level</span><output id="slv" for="sl">90%</output></span>
+        <input id="sl" type="range" min="80" max="95" step="1" value="90">
+      </label>
+      <label class="control" for="bw">
+        <span class="control-row"><span>Bullwhip factor</span><output id="bwv" for="bw">1.3</output></span>
+        <input id="bw" type="range" min="10" max="14" step="1" value="13">
+      </label>
+      <label class="control" for="lt">
+        <span class="control-row"><span>Lead-time variability</span><output id="ltv" for="lt">On</output></span>
+        <input id="lt" type="range" min="0" max="1" step="1" value="1">
+      </label>
+      <div class="seed-control">
+        <span class="note">Active sample seed</span>
+        <code id="seedLabel">7</code>
+      </div>
+    </section>
+
+    <div class="kpis" id="kpi" aria-live="polite"></div>
+    <p id="status" class="status" role="status"></p>
+
+    <section class="grid" id="grid" aria-label="Inventory model charts"></section>
+
+    <div class="details-grid">
+      <details open>
+        <summary>Model formulas</summary>
+        <p class="formula">
+          Traditional EOQ: <code>Q = √(2DSr/hr)</code><br>
+          Coordinated EOQ: <code>Q = √(2D(Sr + Ss)/(hr + hs))</code><br>
+          Safety stock: <code>Z × √(LT × σd² + (k × σLT × DD)²)</code><br>
+          Average cost: <code>orders/year × setup cost + cycle stock + safety stock cost</code>
+        </p>
+      </details>
+      <details>
+        <summary>Assumptions and interpretation</summary>
+        <p class="formula">The grid averages 365 generated operating days. The traditional model applies the bullwhip factor only to supplier demand uncertainty. Coordinated and Single Owner use the joint lot and identical replenishment assumptions. Single Owner therefore overlaps Coordinated.</p>
+      </details>
+    </div>
+
+    <details>
+      <summary>View chart data</summary>
+      <div id="dataTable" class="data-table-wrap"></div>
+    </details>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script>
+    const SW = [
+      { k: 'cv', name: 'CVd', label: 'CV of demand (CVd)', x: [0, .1, .2, .3, .4, .5], format: v => v.toFixed(2) },
+      { k: 'slt', name: 'CVLT', label: 'Lead-time variability σLT (days)', x: [0, 1, 2, 3, 4, 5], format: v => v.toFixed(1) },
+      { k: 'sl', name: 'Service level', label: 'Service level (SL)', x: [.80, .85, .90, .95], format: v => v.toFixed(2) }
+    ];
+    const METRICS = ['Inventory', 'Replenishment', 'Cost'];
+    const PARTIES = ['Retailer', 'Supplier', 'Total chain'];
+    const YL = ['Average inventory (units)', 'Orders per year', 'Average cost (Rs/year)'];
+    const METHODS = ['Traditional', 'Coordinated', 'Single Owner'];
+
+    let seed = 7;
+    let days = [];
+    let currentSweep = 0;
+    let charts = [];
+    let currentResult = null;
+    let renderTimer = null;
+
+    const $ = id => document.getElementById(id);
+    const slEl = $('sl'), bwEl = $('bw'), ltEl = $('lt'), kpiEl = $('kpi');
+
+    function randomGenerator(initialSeed) {
+      let s = initialSeed >>> 0;
+      return () => {
+        s |= 0; s = s + 0x6D2B79F5 | 0;
+        let t = Math.imul(s ^ s >>> 15, 1 | s);
+        t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+        return ((t ^ t >>> 14) >>> 0) / 4294967296;
+      };
+    }
+
+    function generateDays() {
+      const R = randomGenerator(seed);
+      const r = (a, b) => a + Math.floor(R() * (b - a + 1));
+      days = [];
+      for (let i = 0; i < 365; i++) {
+        days.push({ D:r(20000,50000), cv:r(10,40)/100, Sr:r(50,200), hr:r(2,60), Ss:r(100,1000), hs:r(5,50), LTr:r(7,15), LTs:r(7,15), slt:r(5,30)/10 });
+      }
+      $('seedLabel').textContent = seed;
+    }
+
+    function inverseNormal(p) {
+      if (!(p > 0 && p < 1)) throw new RangeError('Probability must be between 0 and 1');
+      const a = [-39.69683028665376,220.9460984245205,-275.9285104469687,138.357751867269,-30.66479806614716,2.506628277459239];
+      const b = [-54.47609879822406,161.5858368580409,-155.6989798598866,66.80131188771908,-13.28068155288572];
+      const c = [-.007784894002430293,-.3223964580411365,-2.400758277161838,-2.549732539343734,4.374664141464968,2.938163982698783];
+      const d = [.007784695709041462,.3224671290700398,2.445134137142996,3.754408661907416];
+      let q, r;
+      if (p < .02425) { q = Math.sqrt(-2*Math.log(p)); r = (((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/(((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1)); return r; }
+      if (p > 1-.02425) { q = Math.sqrt(-2*Math.log(1-p)); r = -(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/(((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1)); return r; }
+      q = p-.5; r = q*q;
+      return (((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5])*q/(((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1);
+    }
+
+    // Calculate one model scenario for one generated day.
+    function calculateDay(d, cv, slt, z, bullwhip, leadScale, method) {
+      const dailyDemand = d.D / 365;
+      const demandStdDev = cv * dailyDemand;
+      const traditional = method === 0;
+      const Q = traditional
+        ? Math.sqrt(2*d.D*d.Sr/d.hr)
+        : Math.sqrt(2*d.D*(d.Sr+d.Ss)/(d.hr+d.hs));
+      const N = d.D / Q;
+      const retailSafety = z * Math.sqrt(d.LTr*demandStdDev*demandStdDev + Math.pow(leadScale*slt*dailyDemand, 2));
+      const supplierSafety = z * Math.sqrt(d.LTs*Math.pow((traditional ? bullwhip : 1)*demandStdDev, 2) + Math.pow(leadScale*slt*dailyDemand, 2));
+      const retailCost = N*d.Sr + Q/2*d.hr + retailSafety*d.hr;
+      const supplierCost = N*d.Ss + Q/2*d.hs + supplierSafety*d.hs;
+      return {
+        inv: [Q/2+retailSafety, Q/2+supplierSafety, Q+retailSafety+supplierSafety],
+        ord: [N, N, N],
+        cost: [retailCost, supplierCost, retailCost+supplierCost]
+      };
+    }
+
+    function runModel() {
+      const sweep = SW[currentSweep];
+      const bullwhip = +bwEl.value / 10;
+      const leadScale = +ltEl.value;
+      const fixedServiceLevel = +slEl.value / 100;
+      const result = [[], [], []];
+
+      sweep.x.forEach(value => {
+        for (let method = 0; method < 3; method++) {
+          const average = { inv:[0,0,0], ord:[0,0,0], cost:[0,0,0] };
+          days.forEach(d => {
+            const z = inverseNormal(sweep.k === 'sl' ? value : fixedServiceLevel);
+            const scenario = calculateDay(
+              d,
+              sweep.k === 'cv' ? value : d.cv,
+              sweep.k === 'slt' ? value : d.slt,
+              z, bullwhip, leadScale, method
+            );
+            for (const key in average) {
+              for (let party = 0; party < 3; party++) average[key][party] += scenario[key][party] / 365;
+            }
+          });
+          result[method].push(average);
+        }
+      });
+      return result;
+    }
+
+    function cssVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+    function buildGrid() {
+      let html = '<div></div>' + PARTIES.map(p => `<div class="col-heading">${p}</div>`).join('');
+      for (let metric = 0; metric < 3; metric++) {
+        html += `<div class="row-heading">${METRICS[metric]}</div>`;
+        for (let party = 0; party < 3; party++) {
+          html += `<article class="chart-card" aria-label="${PARTIES[party]} ${METRICS[metric]} chart"><canvas></canvas></article>`;
+        }
+      }
+      $('grid').innerHTML = html;
+    }
+
+    function buildTabs() {
+      $('tabs').innerHTML = SW.map((s, i) =>
+        `<button type="button" class="${i === currentSweep ? 'active' : ''}" data-i="${i}" aria-pressed="${i === currentSweep}">X-axis: ${s.name}</button>`
+      ).join('');
+      $('tabs').querySelectorAll('button').forEach(button => button.onclick = () => {
+        currentSweep = +button.dataset.i;
+        buildTabs(); render(false);
+      });
+    }
+
+    function render(scheduleUpdate = true) {
+      clearTimeout(renderTimer);
+      if (scheduleUpdate) {
+        renderTimer = setTimeout(() => render(false), 120);
+        return;
+      }
+      if (typeof Chart === 'undefined') {
+        $('status').textContent = 'Chart library could not load. Check your internet connection.';
+        return;
+      }
+
+      const sweep = SW[currentSweep];
+      currentResult = runModel();
+      const colors = [cssVar('--traditional'), cssVar('--coordinated'), cssVar('--owner')];
+      const muted = cssVar('--muted');
+      const line = cssVar('--line');
+
+      charts.forEach(chart => chart.destroy());
+      charts = [];
+      document.querySelectorAll('.chart-card canvas').forEach((canvas, index) => {
+        const metric = Math.floor(index / 3);
+        const party = index % 3;
+        const key = ['inv', 'ord', 'cost'][metric];
+        charts.push(new Chart(canvas, {
+          type: 'line',
+          data: {
+            labels: sweep.x.map(sweep.format),
+            datasets: METHODS.map((name, method) => ({
+              label: name,
+              data: currentResult[method].map(point => point[key][party]),
+              borderColor: colors[method],
+              backgroundColor: colors[method],
+              borderWidth: 2,
+              borderDash: method === 2 ? [6,4] : undefined,
+              pointRadius: 2,
+              pointHoverRadius: 5,
+              tension: .15
+            }))
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false, animation: false,
+            interaction: { intersect: false, mode: 'index' },
+            plugins: {
+              title: { display:true, text:`${PARTIES[party]} – ${METRICS[metric]}`, color:muted, font:{size:13} },
+              legend: { position:'bottom', labels:{color:muted, boxWidth:12, usePointStyle:true} },
+              tooltip: { callbacks: { label: context => `${context.dataset.label}: ${metric === 1 ? context.parsed.y.toFixed(1) : context.parsed.y.toLocaleString('en-IN', { maximumFractionDigits: 1 })}` } }
+            },
+            scales: {
+              x: { title:{display:true,text:sweep.label,color:muted}, ticks:{color:muted}, grid:{color:line} },
+              y: { beginAtZero: metric !== 1, title:{display:true,text:YL[metric],color:muted}, ticks:{color:muted}, grid:{color:line} }
+            }
+          }
+        }));
+      });
+
+      updateKPIs();
+      updateTable();
+      updateURL();
+      $('status').textContent = `Updated using ${days.length} operating days and seed ${seed}.`;
+    }
+
+    function updateKPIs() {
+      const sweep = SW[currentSweep];
+      const midpoint = Math.floor((sweep.x.length - 1) / 2);
+      const traditional = currentResult[0][midpoint].cost[2];
+      const coordinated = currentResult[1][midpoint].cost[2];
+      const traditionalInventory = currentResult[0][midpoint].inv[2];
+      const coordinatedInventory = currentResult[1][midpoint].inv[2];
+      const saving = traditional ? (traditional-coordinated)/traditional*100 : 0;
+      const inventoryChange = traditionalInventory ? (coordinatedInventory-traditionalInventory)/traditionalInventory*100 : 0;
+      const formatCurrency = value => 'Rs ' + Math.round(value).toLocaleString('en-IN');
+      kpiEl.innerHTML = [
+        ['Traditional cost', formatCurrency(traditional)],
+        ['Coordinated cost', formatCurrency(coordinated)],
+        ['Cost saving', saving.toFixed(1) + '%'],
+        ['Inventory change', inventoryChange.toFixed(1) + '%']
+      ].map(([label,value]) => `<div class="kpi"><span>${label} · midpoint</span><strong>${value}</strong></div>`).join('');
+    }
+
+    function updateTable() {
+      const sweep = SW[currentSweep];
+      const keys = ['inv','ord','cost'];
+      let html = '<table><thead><tr><th>Value</th><th>Metric</th><th>Party</th>' + sweep.x.map(v => `<th>${sweep.format(v)}</th>`).join('') + '</tr></thead><tbody>';
+      METHODS.forEach((methodName, method) => {
+        keys.forEach((key, metric) => {
+          PARTIES.forEach((party, partyIndex) => {
+            html += `<tr><td>${methodName}</td><td>${METRICS[metric]}</td><td>${party}</td>`;
+            html += sweep.x.map((_, pointIndex) => `<td>${currentResult[method][pointIndex][key][partyIndex].toFixed(2)}</td>`).join('');
+            html += '</tr>';
+          });
+        });
+      });
+      $('dataTable').innerHTML = html + '</tbody></table>';
+    }
+
+    function updateURL() {
+      const params = new URLSearchParams({ seed, sl:+slEl.value, bw:+bwEl.value, lt:+ltEl.value, sweep:currentSweep });
+      history.replaceState(null, '', `${location.pathname}?${params}`);
+    }
+
+    function downloadCSV() {
+      const sweep = SW[currentSweep];
+      const keys = ['inv','ord','cost'];
+      let csv = 'Method,Metric,Party,' + sweep.x.map(sweep.format).join(',') + '\n';
+      METHODS.forEach((methodName, method) => {
+        keys.forEach((key, metric) => {
+          PARTIES.forEach((party, partyIndex) => {
+            const values = currentResult[method].map(point => point[key][partyIndex].toFixed(2));
+            csv += [`"${methodName}"`,`"${METRICS[metric]}"`,`"${party}"`,...values].join(',') + '\n';
+          });
+        });
+      });
+      const blob = new Blob([csv], {type:'text/csv;charset=utf-8'});
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = `supply-chain-${sweep.name}-seed-${seed}.csv`;
+      link.click();
+      URL.revokeObjectURL(link.href);
+    }
+
+    function updateLabels() {
+      $('slv').textContent = slEl.value + '%';
+      $('bwv').textContent = (bwEl.value / 10).toFixed(1);
+      $('ltv').textContent = ltEl.value === '1' ? 'On' : 'Off';
+    }
+
+    [slEl,bwEl,ltEl].forEach(input => input.addEventListener('input', () => { updateLabels(); render(); }));
+
+    $('redraw').onclick = () => {
+      seed = Math.floor(Math.random() * 1000000000);
+      generateDays(); render(false);
+    };
+    $('csv').onclick = downloadCSV;
+    $('theme').onclick = () => {
+      const root = document.documentElement;
+      const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+      const current = root.dataset.theme || (dark ? 'dark' : 'light');
+      root.dataset.theme = current === 'dark' ? 'light' : 'dark';
+      render(false);
+    };
+
+    const params = new URLSearchParams(location.search);
+    if (params.has('seed')) seed = Math.min(1000000000, Math.max(0, parseInt(params.get('seed'),10) || 0));
+    if (params.has('sl')) slEl.value = String(Math.min(95, Math.max(80, parseInt(params.get('sl'),10) || 90)));
+    if (params.has('bw')) bwEl.value = String(Math.min(14, Math.max(10, parseInt(params.get('bw'),10) || 13)));
+    if (params.has('lt')) ltEl.value = params.get('lt') === '0' ? '0' : '1';
+    if (params.has('sweep')) currentSweep = Math.min(2, Math.max(0, parseInt(params.get('sweep'),10) || 0));
+
+    updateLabels();
+    generateDays();
+    buildGrid();
+    buildTabs();
+    render(false);
+  </script>
 </body>
 </html>
