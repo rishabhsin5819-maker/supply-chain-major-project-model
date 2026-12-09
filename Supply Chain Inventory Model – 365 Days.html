@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Supply Chain Inventory Model – 365 Days</title>
+<meta name="claude:search" content="Interactive supply chain inventory model comparing Traditional, Coordinated and Single Owner ordering over 365 random days. A 3 by 3 grid of line charts shows inventory, replenishment and cost for retailer, supplier and total chain against demand CV, lead-time variability or service level. Also known as EOQ bullwhip simulator.">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#f6f7fb;--card:#fff;--ink:#1b2333;--mut:#5b667a;--line:#dde2ee;--acc:#1f4e9e;--c0:#c00000;--c1:#1f4e9e;--c2:#2e8b57}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1420;--card:#171e2e;--ink:#e8ecf5;--mut:#9aa6bd;--line:#2a3550;--acc:#6ea0ff;--c0:#ff6b6b;--c1:#6ea0ff;--c2:#4fd08a}}
+:root[data-theme="dark"]{--bg:#0f1420;--card:#171e2e;--ink:#e8ecf5;--mut:#9aa6bd;--line:#2a3550;--acc:#6ea0ff;--c0:#ff6b6b;--c1:#6ea0ff;--c2:#4fd08a}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Segoe UI",system-ui,Arial,sans-serif}
+header,main{max-width:1280px;margin:0 auto;padding:14px 16px}
+h1{font-size:22px;margin:4px 0}p.sub{color:var(--mut);margin:0 0 10px}
+.panel,.kpi div{background:var(--card);border:1px solid var(--line);border-radius:12px}
+.panel{padding:12px 14px;margin-bottom:12px;display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center}
+.panel label{display:flex;flex-direction:column;font-size:13px;color:var(--mut);min-width:170px}
+.panel input[type=range]{width:100%}.panel b{color:var(--ink)}
+button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 12px;border-radius:8px;cursor:pointer}
+button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-bottom:12px}
+.kpi div{padding:10px 12px}.kpi span{display:block;font-size:12px;color:var(--mut)}.kpi strong{font-size:20px}
+.grid{display:grid;grid-template-columns:34px repeat(3,minmax(0,1fr));gap:10px}
+.colh{font-weight:600;text-align:center;color:var(--mut);padding-bottom:2px}.rowh{writing-mode:vertical-rl;transform:rotate(180deg);text-align:center;font-weight:600;color:var(--mut);align-self:center}
+.cell{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px;height:260px;position:relative}
+.note{color:var(--mut);font-size:12.5px;margin-top:12px}
+@media(max-width:760px){.grid{grid-template-columns:1fr}.rowh,.colh{display:none}}
+</style>
+</head>
+<body>
+<header>
+<h1>Supply Chain Inventory Model – 365 days</h1>
+<p class="sub">Traditional vs Coordinated vs Single Owner. Every point is the average of 365 random days, calculated with the same formulas as your Excel file.</p>
+</header>
+<main>
+<div class="tabs" id="tabs"></div>
+<div class="panel">
+<label>Service level (used when x-axis is not SL): <b id="slv"></b><input id="sl" type="range" min="80" max="95" step="1" value="90"></label>
+<label>Bullwhip factor (traditional only): <b id="bwv"></b><input id="bw" type="range" min="10" max="14" step="1" value="13"></label>
+<label>Lead-time variability scale: <b id="ltv"></b><input id="lt" type="range" min="0" max="1" step="1" value="1"></label>
+<button id="redraw">Draw new 365 days</button>
+<button id="theme">Light / dark</button>
+</div>
+<div class="kpi" id="kpi"></div>
+<div class="grid" id="grid"></div>
+<p class="note">Single Owner uses the same joint lot as Coordinated, so its line sits exactly on the Coordinated line. Replenishment is orders per year, N = D/Q. The EOQ lot does not depend on CV, σ_LT or SL, so those lines stay flat. Retailer, supplier and total show the same N, because each order triggers one supplier setup.</p>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+const SW=[
+ {k:'cv',name:'CV_d',label:'CV of demand (CV_d)',x:[0,.1,.2,.3,.4,.5],f:v=>v.toFixed(2)},
+ {k:'slt',name:'CV_LT',label:'Lead-time std dev σ_LT (days)',x:[0,1,2,3,4,5],f:v=>v.toFixed(1)},
+ {k:'sl',name:'SL',label:'Service level (SL)',x:[.8,.85,.9,.95],f:v=>v.toFixed(2)}];
+const METRICS=['Inventory','Replenishment','Cost'],PARTIES=['Retailer','Supplier','TOC (total chain)'];
+const YL=['Avg inventory (units)','Orders per year','Avg cost (Rs/yr)'];
+const METH=['Traditional','Coordinated','Single Owner'];
+let seed=7,days=[],cur=0,charts=[];
+function mk(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function draw(){const R=mk(seed),r=(a,b)=>a+Math.floor(R()*(b-a+1));days=[];
+ for(let i=0;i<365;i++)days.push({D:r(20000,50000),cv:r(10,40)/100,Sr:r(50,200),hr:r(2,60),Ss:r(100,1000),hs:r(5,50),LTr:r(7,15),LTs:r(7,15),slt:r(5,30)/10})}
+function zinv(p){const a=[-39.69683028665376,220.9460984245205,-275.9285104469687,138.357751867269,-30.66479806614716,2.506628277459239],
+ b=[-54.47609879822406,161.5858368580409,-155.6989798598866,66.80131188771908,-13.28068155288572],
+ c=[-.007784894002430293,-.3223964580411365,-2.400758277161838,-2.549732539343734,4.374664141464968,2.938163982698783],
+ d=[.007784695709041462,.3224671290700398,2.445134137142996,3.754408661907416];let q,r;
+ if(p<.02425){q=Math.sqrt(-2*Math.log(p));return(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1)}
+ if(p>1-.02425){q=Math.sqrt(-2*Math.log(1-p));return-(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1)}
+ q=p-.5;r=q*q;return(((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5])*q/(((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1)}
+// one day, one method -> {inv:[r,s,t],ord,cost:[r,s,t]}
+function day(d,cv,slt,Z,bw,k,m){const dd=d.D/365,sd=cv*dd,trad=m===0;
+ const Q=trad?Math.sqrt(2*d.D*d.Sr/d.hr):Math.sqrt(2*d.D*(d.Sr+d.Ss)/(d.hr+d.hs)),N=d.D/Q;
+ const ssr=Z*Math.sqrt(d.LTr*sd*sd+Math.pow(k*slt*dd,2));
+ const ssp=Z*Math.sqrt(d.LTs*Math.pow((trad?bw:1)*sd,2)+Math.pow(k*slt*dd,2));
+ const cr=N*d.Sr+Q/2*d.hr+ssr*d.hr,cs=N*d.Ss+Q/2*d.hs+ssp*d.hs;
+ return{inv:[Q/2+ssr,Q/2+ssp,Q+ssr+ssp],ord:[N,N,N],cost:[cr,cs,cr+cs]}}
+function run(){const sw=SW[cur],bw=+bwEl.value/10,k=+ltEl.value,sl0=+slEl.value/100,res=[[],[],[]];
+ sw.x.forEach(x=>{for(let m=0;m<3;m++){const a={inv:[0,0,0],ord:[0,0,0],cost:[0,0,0]};
+  days.forEach(d=>{const o=day(d,sw.k==='cv'?x:d.cv,sw.k==='slt'?x:d.slt,zinv(sw.k==='sl'?x:sl0),bw,k,m);
+   for(const t in a)for(let p=0;p<3;p++)a[t][p]+=o[t][p]/365});res[m].push(a)}});return res}
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function render(){const sw=SW[cur],res=run(),col=[css('--c0'),css('--c1'),css('--c2')],ink=css('--mut'),ln=css('--line');
+ charts.forEach(c=>c.destroy());charts=[];
+ document.querySelectorAll('.cell canvas').forEach((cv,i)=>{const m=Math.floor(i/3),p=i%3,key=['inv','ord','cost'][m];
+  charts.push(new Chart(cv,{type:'line',data:{labels:sw.x.map(sw.f),datasets:METH.map((n,j)=>({label:n,data:res[j].map(a=>a[key][p]),borderColor:col[j],backgroundColor:col[j],borderDash:j===2?[6,4]:[],pointStyle:['circle','rect','triangle'][j],pointRadius:4,tension:0}))},
+   options:{responsive:true,maintainAspectRatio:false,animation:false,
+    plugins:{title:{display:true,text:PARTIES[p]+' – '+METRICS[m]+' vs '+sw.name,color:ink},legend:{position:'bottom',labels:{color:ink,boxWidth:12}}},
+    scales:{x:{title:{display:true,text:sw.label,color:ink},ticks:{color:ink},grid:{color:ln}},
+     y:{beginAtZero:m===1?false:true,title:{display:true,text:YL[m],color:ink},ticks:{color:ink,callback:v=>m===1?(+v).toFixed(1):(+v).toLocaleString('en-IN')},grid:{color:ln}}}}}))});
+ const n=sw.x.length-1,t=res[0][Math.floor(n/2)].cost[2],c=res[1][Math.floor(n/2)].cost[2],ti=res[0][Math.floor(n/2)].inv[2],ci=res[1][Math.floor(n/2)].inv[2];
+ const fm=v=>'Rs '+Math.round(v).toLocaleString('en-IN');
+ kpi.innerHTML=[['Traditional chain cost (mid sweep point)',fm(t)],['Coordinated chain cost',fm(c)],['Cost saving by coordination',((t-c)/t*100).toFixed(1)+'%'],['Inventory change, coordinated vs traditional',((ci-ti)/ti*100).toFixed(1)+'%']].map(a=>'<div><span>'+a[0]+'</span><strong>'+a[1]+'</strong></div>').join('')}
+const $=id=>document.getElementById(id),slEl=$('sl'),bwEl=$('bw'),ltEl=$('lt'),kpi=$('kpi');
+function lbl(){$('slv').textContent=slEl.value+'%';$('bwv').textContent=(bwEl.value/10).toFixed(1);$('ltv').textContent=ltEl.value==='1'?'on (1)':'off (0)'}
+function build(){let h='<div></div>'+PARTIES.map(p=>'<div class="colh">'+p+'</div>').join('');
+ for(let m=0;m<3;m++){h+='<div class="rowh">'+METRICS[m]+'</div>';for(let p=0;p<3;p++)h+='<div class="cell"><canvas></canvas></div>'}$('grid').innerHTML=h}
+function tabs(){$('tabs').innerHTML=SW.map((s,i)=>'<button class="'+(i===cur?'on':'')+'" data-i="'+i+'">x-axis: '+s.name+'</button>').join('');
+ $('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{cur=+b.dataset.i;tabs();render()})}
+[slEl,bwEl,ltEl].forEach(e=>e.oninput=()=>{lbl();render()});
+$('redraw').onclick=()=>{seed=Math.floor(Math.random()*1e9);draw();render()};
+$('theme').onclick=()=>{const r=document.documentElement,d=matchMedia('(prefers-color-scheme:dark)').matches,now=r.dataset.theme||(d?'dark':'light');r.dataset.theme=now==='dark'?'light':'dark';render()};
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',render);
+lbl();draw();build();tabs();render();
+</script>
+</body>
+</html>
